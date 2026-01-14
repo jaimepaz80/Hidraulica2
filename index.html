@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora Hidráulica Camaronera - Pérdidas de Carga</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; }
+        .card-header { background-color: #005cbf; color: white; }
+        .result-box { background-color: #e9ecef; padding: 15px; border-radius: 5px; margin-top: 20px; }
+        .high-loss { color: #dc3545; font-weight: bold; }
+        .optimal { color: #198754; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow">
+                <div class="card-header text-center">
+                    <h4><i class="bi bi-water"></i> Cálculo de Pérdidas Hidráulicas (Tubería)</h4>
+                    <small>Método Hazen-Williams | Diseño de Bombeo Camaronero</small>
+                </div>
+                <div class="card-body">
+                    <form id="calcForm">
+                        
+                        <div class="mb-3">
+                            <label for="caudal" class="form-label">Caudal de Bombeo (Q)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="caudal" placeholder="Ej. 1500" required step="0.01">
+                                <select class="form-select" id="unidadCaudal">
+                                    <option value="lps">Litros/segundo (L/s)</option>
+                                    <option value="m3h">Metros cúbicos/hora (m³/h)</option>
+                                    <option value="gpm">Galones/minuto (GPM)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="diametro" class="form-label">Diámetro Interno Tubería (D)</label>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="diametro" placeholder="Ej. 24" required step="0.01">
+                                <select class="form-select" id="unidadDiametro">
+                                    <option value="pulg">Pulgadas (in)</option>
+                                    <option value="mm">Milímetros (mm)</option>
+                                </select>
+                            </div>
+                            <div class="form-text text-muted">Asegúrate de usar el diámetro interno real (SDR).</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="longitud" class="form-label">Longitud de Tubería (L)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">Metros</span>
+                                <input type="number" class="form-control" id="longitud" placeholder="Ej. 50" required step="0.1">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="material" class="form-label">Material de Tubería (Rugosidad C)</label>
+                            <select class="form-select" id="material">
+                                <option value="150">PVC / HDPE (Nuevo) - C=150</option>
+                                <option value="140">PVC / HDPE (Uso normal) - C=140</option>
+                                <option value="130">Asbesto Cemento - C=130</option>
+                                <option value="120">Acero Soldado (Nuevo) - C=120</option>
+                                <option value="100">Hierro Fundido / Acero Viejo - C=100</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="accesorios" class="form-label">Pérdidas Menores (Accesorios)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">% de Longitud</span>
+                                <input type="number" class="form-control" id="accesorios" value="10" placeholder="Ej. 10">
+                            </div>
+                            <div class="form-text">Estimación de codos, válvulas, reducciones (Usual: 5-15%).</div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-primary" onclick="calcularPerdidas()">Calcular Pérdidas</button>
+                        </div>
+                    </form>
+
+                    <div id="resultados" class="result-box d-none">
+                        <h5 class="text-center border-bottom pb-2">Resultados del Diseño</h5>
+                        <div class="row text-center">
+                            <div class="col-6 mb-2">
+                                <small class="text-muted">Velocidad del Flujo</small>
+                                <h4 id="resVelocidad">0 m/s</h4>
+                                <span id="msgVelocidad" style="font-size: 0.8rem;"></span>
+                            </div>
+                            <div class="col-6 mb-2">
+                                <small class="text-muted">Pérdida de Carga (Hf)</small>
+                                <h4 id="resHf">0 m.c.a.</h4>
+                            </div>
+                            <div class="col-12">
+                                <hr>
+                                <p class="mb-0">Pérdida Total (Fricción + Accesorios):</p>
+                                <h3 id="resTotal" class="text-primary">0 m</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcularPerdidas() {
+        // 1. Obtener valores
+        let Q_input = parseFloat(document.getElementById('caudal').value);
+        let uQ = document.getElementById('unidadCaudal').value;
+        let D_input = parseFloat(document.getElementById('diametro').value);
+        let uD = document.getElementById('unidadDiametro').value;
+        let L = parseFloat(document.getElementById('longitud').value);
+        let C = parseFloat(document.getElementById('material').value);
+        let perAcc = parseFloat(document.getElementById('accesorios').value) || 0;
+
+        if (isNaN(Q_input) || isNaN(D_input) || isNaN(L)) {
+            alert("Por favor ingrese todos los valores requeridos.");
+            return;
+        }
+
+        // 2. Normalizar unidades a Sistema Internacional (m3/s y metros) para cálculo
+        
+        // Convertir Caudal a m3/s
+        let Q = 0;
+        if (uQ === 'lps') Q = Q_input / 1000;
+        else if (uQ === 'm3h') Q = Q_input / 3600;
+        else if (uQ === 'gpm') Q = Q_input * 0.00006309;
+
+        // Convertir Diámetro a metros
+        let D = 0;
+        if (uD === 'pulg') D = D_input * 0.0254;
+        else if (uD === 'mm') D = D_input / 1000;
+
+        // 3. Cálculos Hidráulicos
+
+        // A. Área (m2)
+        let area = Math.PI * Math.pow((D / 2), 2);
+
+        // B. Velocidad (V = Q / A)
+        let V = Q / area;
+
+        // C. Hazen-Williams para Pérdida por Fricción (Hf)
+        // Hf = 10.67 * L * (Q / C)^1.852 * D^-4.87
+        // Nota: Esta fórmula específica asume Q en m3/s y D en metros.
+        
+        let hf_friccion = 10.67 * L * Math.pow((Q / C), 1.852) * Math.pow(D, -4.8704);
+
+        // D. Pérdidas Menores (Estimadas como % de longitud equivalente o % de Hf)
+        // Aquí usaremos un incremento porcentual sobre la pérdida por fricción para simplificar diseño preliminar
+        let hf_total = hf_friccion * (1 + (perAcc / 100));
+
+
+        // 4. Mostrar Resultados
+        document.getElementById('resultados').classList.remove('d-none');
+        
+        // Velocidad
+        let vElem = document.getElementById('resVelocidad');
+        let msgV = document.getElementById('msgVelocidad');
+        vElem.innerText = V.toFixed(2) + " m/s";
+
+        // Análisis de Velocidad (Criterio Ingenieril Camaronero)
+        // Rango óptimo usual en impulsión: 1.5 - 2.5 m/s para evitar sedimentación o golpe de ariete excesivo
+        if (V > 3.0) {
+            vElem.className = "high-loss";
+            msgV.innerHTML = "⚠️ Alta (Riesgo cavitación/golpe ariete)";
+            msgV.className = "text-danger";
+        } else if (V < 0.6) {
+            vElem.className = "text-warning";
+            msgV.innerHTML = "⚠️ Baja (Riesgo sedimentación)";
+            msgV.className = "text-warning";
+        } else {
+            vElem.className = "optimal";
+            msgV.innerHTML = "✅ Óptima";
+            msgV.className = "text-success";
+        }
+
+        // Hf
+        document.getElementById('resHf').innerText = hf_friccion.toFixed(3) + " m";
+        document.getElementById('resTotal').innerText = hf_total.toFixed(3) + " m.c.a.";
+    }
+</script>
+
+</body>
+</html>
